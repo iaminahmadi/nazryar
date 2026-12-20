@@ -1,0 +1,6 @@
+{
+  "name": "نذریار",
+  "description": "مدیریت، پیگیری و یادآوری نذرهای شخصی با رابط کاربری فارسی و راست‌چین و پشتیبان‌گیری ابری",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "Nazr": {
+      "title": "Nazr",
+      "description": "A personal religious vow (نذر) tracked and reminded for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the parent user path wildcard."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short title of the vow (1 to 120 characters)."
+        },
+        "intention": {
+          "type": "string",
+          "description": "Personal intention or wish associated with the vow (0 to 300 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PRAYER", "CHARITY", "FOOD", "FASTING", "QURAN", "CUSTOM"],
+          "description": "Category of the vow."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "ACTIVE", "FULFILLED"],
+          "description": "Current fulfillment lifecycle state of the vow."
+        },
+        "conditionType": {
+          "type": "string",
+          "enum": ["UNCONDITIONAL", "CONDITIONAL"],
+          "description": "Whether the vow is unconditional or contingent on a wish being granted."
+        },
+        "targetCount": {
+          "type": "integer",
+          "description": "Target quantity or count to fulfill (1 to 1000000000)."
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Completed quantity or count (0 to targetCount)."
+        },
+        "unitLabel": {
+          "type": "string",
+          "description": "Persian unit label for the count (e.g., صلوات، بار، روز، تومان)."
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether local reminder notifications are enabled for this vow."
+        },
+        "reminderFrequency": {
+          "type": "string",
+          "enum": ["NONE", "DAILY", "WEEKLY", "MONTHLY"],
+          "description": "Recurrence cadence for reminders."
+        },
+        "reminderHour": {
+          "type": "integer",
+          "description": "Hour of day (0-23) for reminder notification."
+        },
+        "reminderMinute": {
+          "type": "integer",
+          "description": "Minute of hour (0-59) for reminder notification."
+        },
+        "dueDateMillis": {
+          "type": "integer",
+          "description": "Optional due date as epoch milliseconds; 0 means no due date."
+        },
+        "vowDateMillis": {
+          "type": "integer",
+          "description": "Date the vow was originally made as epoch milliseconds."
+        },
+        "fulfilledDateMillis": {
+          "type": "integer",
+          "description": "Date the vow was fulfilled as epoch milliseconds; 0 if not yet fulfilled."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Additional personal notes about the vow (0 to 600 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "intention",
+        "category",
+        "status",
+        "conditionType",
+        "targetCount",
+        "completedCount",
+        "unitLabel",
+        "reminderEnabled",
+        "reminderFrequency",
+        "reminderHour",
+        "reminderMinute",
+        "dueDateMillis",
+        "vowDateMillis",
+        "fulfilledDateMillis",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/nazrs/{nazrId}": {
+      "schema": { "$ref": "#/entities/Nazr" },
+      "description": "User-scoped subcollection storing personal vows (نذرها) strictly isolated per authenticated owner."
+    }
+  }
+}

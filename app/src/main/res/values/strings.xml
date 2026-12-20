@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">نذریار</string>
+    <string name="app_tagline">همراه آرامش‌بخش نذرها و یادآوری‌های شما</string>
+    <string name="nav_home">خانه</string>
+    <string name="nav_list">نذرها</string>
+    <string name="nav_reminders">یادآورها</string>
+    <string name="nav_profile">پروفایل</string>
+    <string name="action_add_nazr">نذر جدید</string>
+    <string name="action_save">ذخیره نذر</string>
+    <string name="action_cancel">انصراف</string>
+    <string name="action_edit">ویرایش</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_sign_in_google">ورود با حساب گوگل</string>
+    <string name="action_sign_out">خروج از حساب کاربری</string>
+    <string name="notification_channel_name">یادآور نذرها</string>
+    <string name="notification_channel_desc">یادآوری منظم نذرهای در حال انجام و در انتظار حاجت</string>
+</resources>

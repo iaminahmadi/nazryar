@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidCategory(category) {
+      return category in ['PRAYER', 'CHARITY', 'FOOD', 'FASTING', 'QURAN', 'CUSTOM'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['WAITING', 'ACTIVE', 'FULFILLED'];
+    }
+
+    function isValidConditionType(conditionType) {
+      return conditionType in ['UNCONDITIONAL', 'CONDITIONAL'];
+    }
+
+    function isValidReminderFrequency(freq) {
+      return freq in ['NONE', 'DAILY', 'WEEKLY', 'MONTHLY'];
+    }
+
+    // Standalone Validation Blueprint for Nazr documents
+    function isValidNazr(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.intention is string &&
+             data.intention.size() <= 300 &&
+             data.category is string &&
+             isValidCategory(data.category) &&
+             data.status is string &&
+             isValidStatus(data.status) &&
+             data.conditionType is string &&
+             isValidConditionType(data.conditionType) &&
+             data.targetCount is int &&
+             data.targetCount >= 1 &&
+             data.targetCount <= 1000000000 &&
+             data.completedCount is int &&
+             data.completedCount >= 0 &&
+             data.completedCount <= data.targetCount &&
+             data.unitLabel is string &&
+             data.unitLabel.size() >= 1 &&
+             data.unitLabel.size() <= 30 &&
+             data.reminderEnabled is bool &&
+             data.reminderFrequency is string &&
+             isValidReminderFrequency(data.reminderFrequency) &&
+             (!data.reminderEnabled || data.reminderFrequency != 'NONE') &&
+             data.reminderHour is int &&
+             data.reminderHour >= 0 &&
+             data.reminderHour <= 23 &&
+             data.reminderMinute is int &&
+             data.reminderMinute >= 0 &&
+             data.reminderMinute <= 59 &&
+             data.dueDateMillis is int &&
+             data.dueDateMillis >= 0 &&
+             data.vowDateMillis is int &&
+             data.vowDateMillis >= 0 &&
+             data.fulfilledDateMillis is int &&
+             data.fulfilledDateMillis >= 0 &&
+             data.notes is string &&
+             data.notes.size() <= 600 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // User-scoped Nazr (Vow) subcollection
+    match /users/{userId}/nazrs/{nazrId} {
+      // Single-document read guarded by ID format + ownership
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(nazrId);
+
+      // Collection list query isolated strictly by path wildcard (no existing() lookups)
+      allow list: if isOwner(userId);
+
+      // CREATE: Full required keyset, strict allowlist (excludes @DocumentId 'id'), schema check
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(nazrId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'intention', 'category', 'status',
+                         'conditionType', 'targetCount', 'completedCount', 'unitLabel',
+                         'reminderEnabled', 'reminderFrequency', 'reminderHour',
+                         'reminderMinute', 'dueDateMillis', 'vowDateMillis',
+                         'fulfilledDateMillis', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'intention', 'category', 'status',
+                         'conditionType', 'targetCount', 'completedCount', 'unitLabel',
+                         'reminderEnabled', 'reminderFrequency', 'reminderHour',
+                         'reminderMinute', 'dueDateMillis', 'vowDateMillis',
+                         'fulfilledDateMillis', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidNazr(incoming(), userId);
+
+      // UPDATE: Validation helper wraps entire rule; immutable userId & createdAt; action-based key allowlists
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(nazrId) &&
+                       isValidNazr(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Progress / Status update (including fulfilling or reopening a vow)
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completedCount', 'status', 'fulfilledDateMillis', 'updatedAt'
+                         ]) ||
+                         // Action 2: Reminder schedule toggle / update
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'reminderEnabled', 'reminderFrequency', 'reminderHour', 'reminderMinute', 'updatedAt'
+                         ]) ||
+                         // Action 3: Full owner edit of vow details
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'intention', 'category', 'status', 'conditionType',
+                           'targetCount', 'completedCount', 'unitLabel', 'reminderEnabled',
+                           'reminderFrequency', 'reminderHour', 'reminderMinute',
+                           'dueDateMillis', 'vowDateMillis', 'fulfilledDateMillis',
+                           'notes', 'updatedAt'
+                         ])
+                       );
+
+      // DELETE: Owner only
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(nazrId);
+    }
+  }
+}
