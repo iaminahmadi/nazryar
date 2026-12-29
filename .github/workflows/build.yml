@@ -1,0 +1,103 @@
+name: Build and Release APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare android platform
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.nazryar --project-name nazryar .
+          fi
+          # اجازه‌ی نمایش نوتیفیکیشن و زمان‌بندی بعد از ری‌استارت
+          python3 - <<'PY'
+          import re, pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          perms = '''    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+'''
+          if 'POST_NOTIFICATIONS' not in s:
+              s = s.replace('<application', perms + '    <application', 1)
+          if 'ScheduledNotificationReceiver' not in s:
+              receivers = '''        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+'''
+              s = s.replace('</application>', receivers + '    </application>', 1)
+          s = s.replace('android:label="nazryar"', 'android:label="نذریار"')
+          p.write_text(s)
+
+          # desugaring لازم برای flutter_local_notifications
+          for name in ['android/app/build.gradle', 'android/app/build.gradle.kts']:
+              f = pathlib.Path(name)
+              if not f.exists():
+                  continue
+              t = f.read_text()
+              if 'desugar_jdk_libs' in t:
+                  continue
+              if name.endswith('.kts'):
+                  t = t.replace(
+                      'compileOptions {',
+                      'compileOptions {\n        isCoreLibraryDesugaringEnabled = true',
+                      1)
+                  t = t.replace(
+                      'dependencies {',
+                      'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                      1)
+              else:
+                  t = t.replace(
+                      'compileOptions {',
+                      'compileOptions {\n        coreLibraryDesugaringEnabled true',
+                      1)
+                  t = t.replace(
+                      'dependencies {',
+                      'dependencies {\n    coreLibraryDesugaring \'com.android.tools:desugar_jdk_libs:2.1.4\'',
+                      1)
+              f.write_text(t)
+          PY
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Publish to Releases (tag latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: آخرین نسخه نذریار
+          body: |
+            APK نذریار (آخرین بیلد)
+            تاریخ بیلد: ${{ github.run_number }}
+          files: build/app/outputs/flutter-apk/app-release.apk
+          prerelease: true
+          make_latest: true
