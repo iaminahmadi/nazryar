@@ -5,6 +5,7 @@ import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 import '../utils/jalali.dart';
 import 'add_edit_screen.dart';
+import 'backup_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -91,6 +92,19 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('نذریار'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'پشتیبان‌گیری',
+            icon: const Icon(Icons.cloud_outlined),
+            onPressed: () async {
+              await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(builder: (_) => const BackupScreen()),
+              );
+              _reload();
+            },
+          ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

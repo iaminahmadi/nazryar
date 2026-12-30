@@ -1,17 +1,26 @@
 """پچ کردن پروژه اندروید تولیدشده توسط flutter create برای اپ نذریار."""
 import pathlib
+import shutil
 
 
-def main() -> None:
+def _patch_manifest() -> None:
     p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
     s = p.read_text()
     perms = (
+        '    <uses-permission android:name="android.permission.INTERNET"/>\n'
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
         '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n'
     )
     if 'POST_NOTIFICATIONS' not in s:
         s = s.replace('<application', perms + '    <application', 1)
+    elif 'android.permission.INTERNET' not in s:
+        s = s.replace(
+            '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+            '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+            '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+            1,
+        )
 
     if 'ScheduledNotificationReceiver' not in s:
         receivers = '''        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" android:exported="false" />
@@ -29,7 +38,73 @@ def main() -> None:
     s = s.replace('android:label="nazryar"', 'android:label="نذریار"')
     p.write_text(s)
 
-    # desugaring لازم برای flutter_local_notifications
+
+def _patch_icon() -> None:
+    """کپی آیکون‌های تولیدشده به پوشه‌های تراکم اندروید"""
+    res = pathlib.Path('android/app/src/main/res')
+    mapping = {
+        'mdpi': 'ic_mdpi.png',
+        'hdpi': 'ic_hdpi.png',
+        'xhdpi': 'ic_xhdpi.png',
+        'xxhdpi': 'ic_xxhdpi.png',
+        'xxxhdpi': 'ic_xxxhdpi.png',
+    }
+    for density, src in mapping.items():
+        source = pathlib.Path('assets/icon') / src
+        if not source.exists():
+            continue
+        target_dir = res / f'mipmap-{density}'
+        target_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target_dir / 'ic_launcher.png')
+
+
+def _patch_signing() -> None:
+    """امضا با کلید اختصاصی پروژه (assets/signing/nazryar.p12)"""
+    for name in ['android/app/build.gradle', 'android/app/build.gradle.kts']:
+        f = pathlib.Path(name)
+        if not f.exists():
+            continue
+        t = f.read_text()
+        if 'signingConfigs' in t:
+            continue
+        kts = name.endswith('.kts')
+        if kts:
+            block = '''
+    signingConfigs {
+        create("release") {
+            storeFile = file("../../assets/signing/nazryar.p12")
+            storePassword = System.getenv("NAZRYAR_STORE_PASSWORD") ?: "NazryarSign2026"
+            keyAlias = System.getenv("NAZRYAR_KEY_ALIAS") ?: "nazryar"
+            keyPassword = System.getenv("NAZRYAR_KEY_PASSWORD") ?: "NazryarSign2026"
+        }
+    }
+'''
+            target = '    buildTypes {'
+            t = t.replace(target, block + '\n' + target, 1)
+            t = t.replace('release {\n            signingConfig = signingConfigs.getByName("debug")',
+                          'release {\n            signingConfig = signingConfigs.getByName("release")')
+            t = t.replace('signingConfig = signingConfigs.getByName("debug")',
+                          'signingConfig = signingConfigs.getByName("release")')
+        else:
+            block = '''
+    signingConfigs {
+        release {
+            storeFile file("../../assets/signing/nazryar.p12")
+            storePassword System.getenv("NAZRYAR_STORE_PASSWORD") ?: "NazryarSign2026"
+            keyAlias System.getenv("NAZRYAR_KEY_ALIAS") ?: "nazryar"
+            keyPassword System.getenv("NAZRYAR_KEY_PASSWORD") ?: "NazryarSign2026"
+        }
+    }
+'''
+            target = '    buildTypes {'
+            t = t.replace(target, block + '\n' + target, 1)
+            t = t.replace('signingConfig signingConfigs.debug',
+                          'signingConfig signingConfigs.release')
+        f.write_text(t)
+
+
+def _patch_desugaring() -> None:
+    """desugaring لازم برای flutter_local_notifications"""
     for name in ['android/app/build.gradle', 'android/app/build.gradle.kts']:
         f = pathlib.Path(name)
         if not f.exists():
@@ -51,6 +126,14 @@ def main() -> None:
         else:
             t = t.rstrip() + '\n\ndependencies {\n' + dep + '\n}\n'
         f.write_text(t)
+
+
+def main() -> None:
+    _patch_manifest()
+    _patch_icon()
+    _patch_signing()
+    _patch_desugaring()
+
 
 if __name__ == '__main__':
     main()

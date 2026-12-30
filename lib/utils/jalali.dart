@@ -118,3 +118,12 @@ String faDigits(int n) {
     return code >= 0 && code <= 9 ? digits[code] : c;
   }).join();
 }
+
+/// تبدیل ارقام انگلیسی متن به فارسی
+String faDigitsText(String text) {
+  const digits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+  return text.split('').map((c) {
+    final code = c.codeUnitAt(0) - 48;
+    return code >= 0 && code <= 9 ? digits[code] : c;
+  }).join();
+}
