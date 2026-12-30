@@ -37,26 +37,20 @@ def main() -> None:
         t = f.read_text()
         if 'desugar_jdk_libs' in t:
             continue
-        if name.endswith('.kts'):
-            t = t.replace(
-                'compileOptions {',
-                'compileOptions {\n        isCoreLibraryDesugaringEnabled = true',
-                1)
-            t = t.replace(
-                'dependencies {',
-                'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
-                1)
+        kts = name.endswith('.kts')
+        if kts:
+            t = t.replace('compileOptions {',
+                          'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+            dep = '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
         else:
-            t = t.replace(
-                'compileOptions {',
-                'compileOptions {\n        coreLibraryDesugaringEnabled true',
-                1)
-            t = t.replace(
-                'dependencies {',
-                "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'",
-                1)
+            t = t.replace('compileOptions {',
+                          'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
+            dep = "    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+        if 'dependencies {' in t:
+            t = t.replace('dependencies {', 'dependencies {\n' + dep, 1)
+        else:
+            t = t.rstrip() + '\n\ndependencies {\n' + dep + '\n}\n'
         f.write_text(t)
-
 
 if __name__ == '__main__':
     main()
