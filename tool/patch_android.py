@@ -137,12 +137,14 @@ def _patch_lint() -> None:
         t = f.read_text()
         if 'checkReleaseBuilds' in t:
             continue
+        if name.endswith('.kts'):
+            block = ('android {\n    lint {\n        checkReleaseBuilds = false\n'
+                     '        abortOnError = false\n    }')
+        else:
+            block = ('android {\n    lint {\n        checkReleaseBuilds false\n'
+                     '        abortOnError false\n    }')
         if 'android {' in t:
-            t = t.replace(
-                'android {',
-                'android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }',
-                1,
-            )
+            t = t.replace('android {', block, 1)
             f.write_text(t)
 
 
