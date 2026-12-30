@@ -69,6 +69,8 @@ class NotificationService {
         body,
         scheduled,
         _details,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: nazr.id,
       );
