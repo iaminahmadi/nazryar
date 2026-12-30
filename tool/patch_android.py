@@ -128,11 +128,30 @@ def _patch_desugaring() -> None:
         f.write_text(t)
 
 
+def _patch_lint() -> None:
+    """خاموش‌کردن lint در بیلد ریلیز (باگ lint روی google_sign_in_android)"""
+    for name in ['android/app/build.gradle', 'android/app/build.gradle.kts']:
+        f = pathlib.Path(name)
+        if not f.exists():
+            continue
+        t = f.read_text()
+        if 'checkReleaseBuilds' in t:
+            continue
+        if 'android {' in t:
+            t = t.replace(
+                'android {',
+                'android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }',
+                1,
+            )
+            f.write_text(t)
+
+
 def main() -> None:
     _patch_manifest()
     _patch_icon()
     _patch_signing()
     _patch_desugaring()
+    _patch_lint()
 
 
 if __name__ == '__main__':
